@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List
 from ortools.constraint_solver import routing_enums_pb2
 from ortools.constraint_solver import pywrapcp
@@ -10,13 +10,13 @@ app = FastAPI()
 # ----------- Models -----------
 
 class Location(BaseModel):
-    lat: float
-    lng: float
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
 
 class Bin(BaseModel):
     id: str
-    lat: float
-    lng: float
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
 
 class RouteRequest(BaseModel):
     driverLocation: Location
@@ -25,7 +25,15 @@ class RouteRequest(BaseModel):
 # ----------- Helpers -----------
 
 def distance(a, b):
-    return int(math.hypot(a[0] - b[0], a[1] - b[1]) * 100000)
+    # Haversine distance for better accuracy with lat/lng coordinates
+    R = 6371  # Earth radius in km
+    lat1, lon1 = math.radians(a[0]), math.radians(a[1])
+    lat2, lon2 = math.radians(b[0]), math.radians(b[1])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a_val = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
+    c = 2 * math.atan2(math.sqrt(a_val), math.sqrt(1 - a_val))
+    return int(R * c * 1000)  # Distance in meters, scaled to int
 
 # ----------- Route Optimization -----------
 
